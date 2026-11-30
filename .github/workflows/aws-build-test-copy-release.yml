@@ -397,8 +397,6 @@ jobs:
         wiki_data_file=$(echo "${{ env.AMI_NAME }}" | tr '[:upper:]' '[:lower:]' | tr -s ' .' '_')
         echo "wiki_data_file=${wiki_data_file}" >> $GITHUB_ENV
 
-        pip3 install markdown_table
-
         tools/aws_ami_mirror.py \
           --csv-output ${{ github.workspace }}/${wiki_data_file}.csv \
           --md-output ${{ github.workspace }}/${wiki_data_file}.md \
