@@ -210,7 +210,7 @@ The change set template (`.github/aws_marketplace_change_set.json.template`) use
 
 Python script that copies an AMI to all available AWS regions and makes it public.
 
-**Dependencies:** `boto3`, `markdown_table` (installed via `pip3` during the workflow)
+**Dependencies:** `boto3` only (already on the GitHub-hosted runners; the workflows install nothing). The Markdown table for the wiki is rendered by the script itself.
 
 **What it does:**
 - Takes a source AMI ID

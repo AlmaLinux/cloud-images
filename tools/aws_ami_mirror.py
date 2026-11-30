@@ -13,7 +13,29 @@ import sys
 import time
 
 import boto3
-import markdown_table
+
+
+def markdown_table(header, rows):
+    """
+    Renders a Markdown table: a header line, a separator line, one line a row.
+
+    The output is byte for byte what `markdown_table.Table(header, rows)` of
+    the markdown-table package gave. That package is gone from PyPI, and the
+    wiki data files must keep their format: no outer pipes, rows joined with
+    " |", and nothing at all when there are no rows.
+
+    Args:
+        header: Column titles.
+        rows: Rows, each a sequence of strings as long as the header.
+
+    Returns:
+        The table as a string, without a trailing newline.
+    """
+    if not rows:
+        return ""
+    lines = ["|".join(header), "|".join("-" for _ in header)]
+    lines += [" |".join(row) for row in rows]
+    return "\n".join(lines)
 
 
 def init_arg_parser():
@@ -344,7 +366,7 @@ def main(sys_args):
             csv_writer.writerow(row)
             md_rows.append(row)
     with open(args.md_output, "w") as fd:
-        fd.write(str(markdown_table.Table(md_header, md_rows)))
+        fd.write(markdown_table(md_header, md_rows))
         fd.write("\n")
 
 
