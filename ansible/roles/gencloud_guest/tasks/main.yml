@@ -15,25 +15,6 @@
     name: linux-firmware
     state: absent
 
-# POWER and IBM Z guests have no DMI data, the only thing cloud-init's
-# ds-identify recognizes an OpenStack instance without a config drive by.
-# There the OpenStack check answers "maybe", and the default policy of the
-# cloud-init package (maybe=none, notfound=disabled) then disables
-# cloud-init: the cloud user and its SSH key are never set up. Make
-# ds-identify act on "maybe" results. With no data source at all cloud-init
-# then tries the OpenStack metadata service once before it gives up, instead
-# of not running. The s390x images are kickstart-only: their kickstarts
-# write the same file.
-- name: Let ds-identify act on "maybe" data sources where there is no DMI
-  when: ansible_facts['architecture'] in ['ppc64le', 's390x']
-  ansible.builtin.copy:
-    dest: /etc/cloud/ds-identify.cfg
-    content: |
-      policy: search,found=all,maybe=all,notfound=disabled
-    owner: root
-    group: root
-    mode: "0644"
-
 # https://bugzilla.redhat.com/show_bug.cgi?id=1849082#c7
 - name: Enabled Xen Project PVHVM drivers only on x86_64
   when: ansible_facts['architecture'] == 'x86_64'
