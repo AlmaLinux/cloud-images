@@ -268,35 +268,29 @@ Kitten.
 ## cloud-init data source detection on ppc64le and s390x
 
 Before cloud-init runs, its `ds-identify` script decides whether the
-instance is on a known cloud; when it finds none, the systemd generator
-disables cloud-init for that boot. OpenStack is recognized by the DMI data
-of the virtual machine or by an attached config drive. POWER and IBM Z
-guests have no DMI data, so for an OpenStack instance without a config
-drive the check can only answer "maybe". The cloud-init packages of
-AlmaLinux 8, 9 and 10 ignore "maybe" results (policy
-`search,found=all,maybe=none,notfound=disabled`), which left such instances
-with cloud-init disabled: no `almalinux` user, no SSH key, and SSH asking
-for a password.
+instance is on a known cloud; when it finds none, cloud-init is disabled
+for that boot. OpenStack is recognized by the DMI data of the virtual
+machine or by an attached config drive. POWER and IBM Z guests have no DMI
+data, so an OpenStack instance without a config drive is not recognized
+there: no `almalinux` user, no SSH key.
 
-The ppc64le and s390x images therefore ship `/etc/cloud/ds-identify.cfg`:
+This is deliberate in cloud-init and the images keep the package default
+(`policy: search,found=all,maybe=none,notfound=disabled`). The stricter
+policy is the fix for CVE-2024-6174: an instance that cannot prove which
+cloud it is on must not fetch its configuration from the well-known
+link-local metadata address, because anything on the local network could
+answer there and get root on the instance. Do not ship
+`/etc/cloud/ds-identify.cfg` with `maybe=all`, or a forced
+`datasource_list: [ OpenStack ]`, in the published images: they are used
+outside OpenStack too. (PR #389 did the former and was reverted before any
+image with it was published.)
 
-```
-policy: search,found=all,maybe=all,notfound=disabled
-```
-
-It is written by the `gencloud_guest` Ansible role (ppc64le) and by the
-`%post` section of the `http/almalinux-*.gencloud-s390x.ks` kickstarts (the
-s390x builds are kickstart-only). x86_64 and aarch64 images are not changed:
-their guests have DMI data.
-
-Side effect: a ppc64le or s390x virtual machine that has no data source at
-all (no config drive, no NoCloud seed, no metadata service) now runs
-cloud-init instead of skipping it. cloud-init tries the OpenStack metadata
-service, gives up and continues with the `None` data source. The boot is
-delayed by about 30 seconds when the network has no DHCP server, or by two
-10-second metadata timeouts when it has one; it does not hang. Data sources
-that are found (config drive, NoCloud) are used as before, so the `test`
-jobs are not affected.
+What users of ppc64le and s390x images on OpenStack should do, as the
+cloud-init documentation says: attach a config drive
+(`openstack server create --config-drive true`, or the image property
+`img_config_drive=mandatory`). Operators who accept the risk on a trusted
+network can set `datasource_list: [ OpenStack ]` in their own copy of the
+image, or boot with `ci.ds=OpenStack` on the kernel command line.
 
 ## Required GitHub Configuration
 
