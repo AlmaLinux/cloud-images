@@ -33,7 +33,10 @@ AWS rejects a product's change set only for types it does not know yet
 (INVALID_INSTANCE_TYPES on AddInstanceTypes, or INVALID_INPUT "invalid
 dimension key" on AddDimensions - types EC2 already offers), the script drops
 exactly those and resubmits that product's change set right away, up to
-MAX_RETRIES times. A change set still in
+MAX_RETRIES times. If none of a product's new types is left after that (AWS
+knows none of them yet), nothing is added and the product is reported with a
+warning, not as a failure: there is nothing to fix on our side, the types
+are picked up by a later run once AWS accepts them. A change set still in
 progress when its wait ends is reported as submitted.
 
 Everything goes through the AWS CLI (v2), with the caller's credentials; the
@@ -244,8 +247,10 @@ def submit(job, minutes):
 def sync_products(jobs, minutes):
     """Submit every product's change set, then wait for all of them together,
     each up to `minutes` from its submission. A change set AWS rejects only
-    for instance types it does not know yet is resubmitted right away, once,
-    without them. Sets each job's "status" (and "failed")."""
+    for instance types it does not know yet is resubmitted right away
+    without them, up to MAX_RETRIES times; when it does not know any of the
+    job's types there is nothing to resubmit and the job ends with a warning.
+    Sets each job's "status" (and "failed")."""
     pending = [job for job in jobs if submit(job, minutes)]
     while pending:
         for job in list(pending):
@@ -273,6 +278,13 @@ def sync_products(jobs, minutes):
                 job["skipped"] = sorted(set(job.get("skipped", [])) | unknown)
                 if submit(job, minutes):
                     pending.append(job)
+                continue
+            if only_unknown_types(errors, job["types"]) and unknown == set(job["types"]):
+                # AWS knows none of the types: nothing to add, and nothing wrong on our side
+                log(f"[Warning] {name}: AWS does not know {sorted(unknown)} yet, nothing to add")
+                job["skipped"] = sorted(set(job.get("skipped", [])) | unknown)
+                job["types"] = []
+                job["status"] = f"nothing added, change set {link} rejected"
                 continue
             summary = "; ".join(f"{code}: {message[:300]}" for code, message in errors)
             log(f"[Error] {name}: change set {job['change_set_id']} {status}: {summary}")
