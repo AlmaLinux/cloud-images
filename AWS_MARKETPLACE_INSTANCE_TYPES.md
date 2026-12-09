@@ -62,7 +62,10 @@ invalid dimension key '…' for Metered dimension" on `AddDimensions` (e.g.
 drops exactly those types and resubmits that product's change set right
 away, up to twice (AWS checks the changes one by one, so a resubmission can
 reveal more). The summary names the skipped types, and they come back in a
-later week's report. Any other failure fails the run, with AWS's error
+later week's report. If the Marketplace knows none of a product's new types
+(for example `trn3.48xlarge` as the only new x86_64 type in December 2026),
+there is nothing left to resubmit: the product is reported as "nothing
+added", with the types named, and the run does not fail for it. Any other failure fails the run, with AWS's error
 codes in the summary; it does not stop the other products. A change set still
 in progress when its wait ends is reported as submitted. The summary and the message link each change set in the AWS
 Marketplace Management Portal; follow it there or with
