@@ -265,6 +265,39 @@ that starts after `gencloud_boot_wait_ppc64le`. If the guest dies with an illega
 model is too old for the kernel; POWER9 is the minimum for AlmaLinux 10 and
 Kitten.
 
+## cloud-init data source detection on ppc64le and s390x
+
+Before cloud-init runs, its `ds-identify` script decides whether the
+instance is on a known cloud; when it finds none, the systemd generator
+disables cloud-init for that boot. OpenStack is recognized by the DMI data
+of the virtual machine or by an attached config drive. POWER and IBM Z
+guests have no DMI data, so for an OpenStack instance without a config
+drive the check can only answer "maybe". The cloud-init packages of
+AlmaLinux 8, 9 and 10 ignore "maybe" results (policy
+`search,found=all,maybe=none,notfound=disabled`), which left such instances
+with cloud-init disabled: no `almalinux` user, no SSH key, and SSH asking
+for a password.
+
+The ppc64le and s390x images therefore ship `/etc/cloud/ds-identify.cfg`:
+
+```
+policy: search,found=all,maybe=all,notfound=disabled
+```
+
+It is written by the `gencloud_guest` Ansible role (ppc64le) and by the
+`%post` section of the `http/almalinux-*.gencloud-s390x.ks` kickstarts (the
+s390x builds are kickstart-only). x86_64 and aarch64 images are not changed:
+their guests have DMI data.
+
+Side effect: a ppc64le or s390x virtual machine that has no data source at
+all (no config drive, no NoCloud seed, no metadata service) now runs
+cloud-init instead of skipping it. cloud-init tries the OpenStack metadata
+service, gives up and continues with the `None` data source. The boot is
+delayed by about 30 seconds when the network has no DHCP server, or by two
+10-second metadata timeouts when it has one; it does not hang. Data sources
+that are found (config drive, NoCloud) are used as before, so the `test`
+jobs are not affected.
+
 ## Required GitHub Configuration
 
 ### Secrets

@@ -156,6 +156,16 @@ fi
 # Set almalinux as Cloud-init Cloud User
 sed -Ei 's/(\s+name:).*/\1 almalinux/' /etc/cloud/cloud.cfg
 
+# IBM Z guests have no DMI data, the only thing cloud-init's ds-identify
+# recognizes an OpenStack instance without a config drive by. There the
+# OpenStack check answers "maybe", and the default policy of the cloud-init
+# package (maybe=none, notfound=disabled) then disables cloud-init: the
+# cloud user and its SSH key are never set up. Make ds-identify act on
+# "maybe" results. With no data source at all cloud-init then tries the
+# OpenStack metadata service once before it gives up, instead of not
+# running.
+echo "policy: search,found=all,maybe=all,notfound=disabled" > /etc/cloud/ds-identify.cfg
+
 # Disable subscription-manager yum plugins
 sed -i 's|^enabled=1|enabled=0|' /etc/yum/pluginconf.d/product-id.conf
 sed -i 's|^enabled=1|enabled=0|' /etc/yum/pluginconf.d/subscription-manager.conf
